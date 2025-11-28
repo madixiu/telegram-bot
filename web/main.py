@@ -8,10 +8,16 @@ from .webhooks import router as webhooks_router
 from database.database import init_db
 
 # Global reference to bot (will be set from main)
+# This allows webhook handlers to call bot methods
 bot_instance = None
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    """Application lifespan context manager
+    
+    Startup: Initialize database and run migrations
+    Shutdown: Clean up resources
+    """
     # Startup
     print("🚀 Starting FastAPI server...")
     init_db()
@@ -20,14 +26,15 @@ async def lifespan(app: FastAPI):
     # Shutdown
     print("❌ FastAPI server stopped")
 
+# Create FastAPI application
 app = FastAPI(
     title="Telegram Payment Bot API",
-    description="Backend for Telegram payment bot",
+    description="Backend for Telegram payment bot with subscription management",
     version="1.0.0",
     lifespan=lifespan
 )
 
-# CORS middleware
+# Add CORS middleware to allow cross-origin requests
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -36,18 +43,26 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Include routers
+# Include webhook router (handles /webhooks/* routes)
 app.include_router(webhooks_router, prefix="/webhooks", tags=["webhooks"])
 
 @app.get("/")
 async def root():
+    """Root endpoint - check if API is running"""
     return {"status": "active", "service": "Telegram Payment Bot API"}
 
 @app.get("/health")
 async def health_check():
+    """Health check endpoint - used by monitoring systems"""
     return {"status": "healthy"}
 
 def start_server():
+    """Start the uvicorn server
+    
+    Configuration:
+    - auto_reload disabled for production
+    - Set reload=True for development with auto-restart on file changes
+    """
     uvicorn.run(
         "web.main:app",
         host=config.WEB_SERVER_HOST,
